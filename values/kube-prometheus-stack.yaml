@@ -1,0 +1,54 @@
+grafana:
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    # Pick up ServiceMonitors from every namespace, not only this chart's.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+
+alertmanager:
+  config:
+    route:
+      receiver: default
+      group_by: [alertname, namespace]
+      routes:
+        - receiver: critical
+          matchers:
+            - severity="critical"
+    receivers:
+      - name: default
+      # Point this at PagerDuty, Slack or email in a real environment.
+      - name: critical
+
+additionalPrometheusRulesMap:
+  app-slo-rules:
+    groups:
+      - name: app-slo
+        rules:
+          - alert: HighErrorRate
+            expr: |
+              sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+                /
+              sum(rate(http_server_request_duration_seconds_count[5m])) > 0.05
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: More than 5% of requests are failing
+          - alert: PodCrashLooping
+            expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting repeatedly

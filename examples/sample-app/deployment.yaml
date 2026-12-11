@@ -1,0 +1,36 @@
+# A demo app instrumented with OpenTelemetry. It sends traces and metrics to
+# the in-cluster collector, which exposes the metrics to Prometheus.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-demo-app
+  namespace: default
+  labels:
+    app: otel-demo-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: otel-demo-app
+  template:
+    metadata:
+      labels:
+        app: otel-demo-app
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+          args:
+            - traces
+            - --otlp-endpoint=otel-collector-opentelemetry-collector.observability.svc.cluster.local:4317
+            - --otlp-insecure
+            - --rate=5
+            - --duration=24h
+            - --service=otel-demo-app
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
